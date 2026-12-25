@@ -1,0 +1,45 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Salesforce extension cache (created by an editor extension, holds an org ID: never commit) ###
+.sf/
+.sfdx/
+
+### Personal notes: stay on this laptop, never on GitHub ###
+CLAUDE.md
+INTERVIEW_QUESTIONS.md
+
+### Secrets, just in case one is ever created ###
+.env
+*.env
