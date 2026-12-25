@@ -6,14 +6,16 @@ WORKDIR /app
 # Copy only pom.xml first and download the libraries.
 # Docker remembers each step (a "layer"). Libraries change rarely, so on the next build
 # this slow download is skipped unless pom.xml changed.
-COPY pom.xml .
-RUN mvn -q dependency:go-offline
+# maven-settings.xml: download from Google's mirror of Maven Central (Render's shared build
+# servers got "429 Too Many Requests" from Maven Central itself).
+COPY pom.xml maven-settings.xml ./
+RUN mvn -q -s maven-settings.xml dependency:go-offline
 
 # Now copy our code and build the jar.
 # -DskipTests: the tests need PostgreSQL and Redis, which don't exist inside this build box.
 # We run the tests on the laptop instead (.\mvnw test).
 COPY src ./src
-RUN mvn -q package -DskipTests
+RUN mvn -q -s maven-settings.xml package -DskipTests
 
 # ---------- Kitchen 2: RUN the app ----------
 # A small, clean box: only Java 21 to RUN code (JRE, no compiler, no Maven).
