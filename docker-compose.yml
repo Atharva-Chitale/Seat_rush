@@ -1,0 +1,45 @@
+# The whole cinema in one command:  docker compose up --build
+# Three boxes on one private network. Inside it they call each other by name: "db", "redis".
+# Only the app is opened to your laptop (port 8080); the database and Redis stay private.
+
+services:
+
+  db:                                   # the notebook (PostgreSQL)
+    image: postgres:17
+    environment:
+      POSTGRES_USER: seatrush
+      POSTGRES_DB: seatrush
+      # Taken from your DB_PASSWORD environment variable. Never written in this file.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set the DB_PASSWORD environment variable first}
+    volumes:
+      - compose-data:/var/lib/postgresql/data   # its own storage, separate from seatrush-db
+    healthcheck:                        # "are you ready to take orders?"
+      test: ["CMD-SHELL", "pg_isready -U seatrush -d seatrush"]
+      interval: 3s
+      retries: 20
+
+  redis:                                # the sticky-note board
+    image: redis:8
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  app:                                  # our SeatRush box, built from the Dockerfile
+    build: .
+    depends_on:                         # don't start until both friends say "ready"
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/seatrush   # "db" = the box above, not localhost
+      DB_USERNAME: seatrush
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_URL: redis://redis:6379                # "redis" = the box above
+      SHOW_SQL: "false"
+    ports:
+      - "127.0.0.1:8080:8080"           # laptop port 8080 -> app port 8080 (only from this PC)
+
+volumes:
+  compose-data:

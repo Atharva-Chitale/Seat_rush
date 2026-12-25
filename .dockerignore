@@ -1,0 +1,16 @@
+# Files Docker must NOT copy into the build box (like .gitignore, but for Docker).
+# Smaller upload, faster build, and no private notes or secrets inside the image.
+target/
+.git/
+.mvn/
+mvnw
+mvnw.cmd
+.vscode/
+.idea/
+.sf/
+.sfdx/
+*.env
+.env
+CLAUDE.md
+INTERVIEW_QUESTIONS.md
+HELP.md
