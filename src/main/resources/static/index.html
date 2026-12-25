@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SeatRush</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f2ebdd;   --paper-2: #e8dfcc;  --card: #fbf7ee;
+      --ink: #1d1a15;     --ink-2: #5a5246;    --rule: #cdbfa5;
+      --red: #c23a1e;     --mustard: #dca42a;  --green: #2e6b47;   --booked: #3b352d;
+      --booth: #15120e;   --booth-2: #211c16;  --booth-line: #3a3228;  --booth-text: #eee5d3;
+      --serif: Georgia, "Times New Roman", serif;
+      --mono: "IBM Plex Mono", Consolas, monospace;
+      --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font-family: var(--sans); color: var(--ink); background: var(--paper);
+      /* faint paper grain */
+      background-image: radial-gradient(rgba(29, 26, 21, .05) 1px, transparent 1px);
+      background-size: 4px 4px;
+      min-height: 100vh;
+    }
+    button { font-family: inherit; }
+
+    /* ---------------- Masthead ---------------- */
+    .masthead {
+      display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 24px;
+      padding: 22px 40px 16px; border-bottom: 3px double var(--ink);
+    }
+    .title { font-family: var(--serif); font-size: clamp(34px, 4vw, 54px); line-height: .9; letter-spacing: -1px; }
+    .title em { color: var(--red); font-style: italic; }
+    .kicker { font-family: var(--mono); font-size: 11px; letter-spacing: .2px; color: var(--ink-2); margin-bottom: 8px; }
+    .tools { display: flex; align-items: center; gap: 16px; }
+    .who { font-family: var(--sans); font-size: 12px; letter-spacing: .2px; color: var(--ink-2); }
+    .who input {
+      display: block; margin-top: 4px; width: 160px; padding: 6px 2px; font: 500 16px var(--sans);
+      color: var(--ink); background: transparent; border: none; border-bottom: 2px solid var(--ink); outline: none;
+    }
+    .stamp-btn {
+      padding: 12px 18px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper);
+      font: 500 12px var(--sans); letter-spacing: .2px; cursor: pointer;
+      box-shadow: 4px 4px 0 var(--red); transition: transform .1s, box-shadow .1s;
+    }
+    .stamp-btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--red); }
+    .stamp-btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--red); }
+
+    /* ---------------- Layout ---------------- */
+    .page { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 36px; padding: 28px 40px 48px; }
+    @media (max-width: 1180px) { .page { grid-template-columns: 1fr; } }
+
+    /* ---------------- Theater ---------------- */
+    .bill { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px;
+            padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+    .bill h2 { margin: 0; font: 400 clamp(24px, 2.4vw, 34px) var(--serif); }
+    .bill .meta { margin-top: 6px; font: 12px var(--sans); color: var(--ink-2); letter-spacing: .5px; }
+    .tally { display: flex; gap: 0; border: 2px solid var(--ink); background: var(--card); }
+    .tally div { padding: 8px 16px; text-align: center; font: 12px var(--sans); letter-spacing: .2px; color: var(--ink-2); }
+    .tally div + div { border-left: 1px dashed var(--ink); }
+    .tally b { display: block; font: 500 22px var(--mono); color: var(--ink); letter-spacing: 0; }
+    .live { margin-top: 10px; font: 11px var(--mono); color: var(--ink-2); }
+    .live i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--green); border-radius: 50%; }
+    .live.down i { background: var(--red); }
+
+    .screen-wrap { position: relative; margin: 36px auto 10px; width: 84%; }
+    .screen { height: 46px; border-top: 6px solid var(--ink); border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
+    .screen-label { position: absolute; top: 14px; left: 0; right: 0; text-align: center;
+                    font: 10px var(--mono); letter-spacing: 12px; color: var(--ink-2); }
+
+    .hall { display: flex; flex-direction: column; align-items: center; gap: clamp(7px, .9vw, 13px); margin-top: 8px; }
+    .row {
+      --seat: clamp(26px, 3.25vw, 56px); --aisle: clamp(18px, 3vw, 60px);
+      display: grid; align-items: center; gap: clamp(5px, .55vw, 9px);
+      grid-template-columns: 30px repeat(6, var(--seat)) var(--aisle) repeat(6, var(--seat)) 30px;
+    }
+    .row-label { text-align: center; font: 500 13px var(--serif); font-style: italic; color: var(--ink-2); }
+    .seat {
+      height: calc(var(--seat) * .8); padding: 0; cursor: pointer;
+      font: 500 clamp(10px, .78vw, 13px) var(--mono);
+      border: 2px solid var(--ink); border-radius: 3px 3px 9px 9px;   /* the seat cushion curves at the front */
+      background: var(--card); color: var(--ink);
+      transition: transform .1s, background .15s, color .15s, box-shadow .1s;
+    }
+    .seat.AVAILABLE:hover { background: var(--ink); color: var(--paper); transform: translateY(-2px); box-shadow: 0 3px 0 var(--red); }
+    .seat.MINE   { background: var(--red); border-color: var(--red); color: var(--card); }
+    .seat.HELD   { background: repeating-linear-gradient(-45deg, var(--mustard) 0 5px, #e9bd55 5px 10px); border-color: #a87a17; color: var(--ink); cursor: not-allowed; }
+    .seat.BOOKED { background: repeating-linear-gradient(-45deg, var(--booked) 0 4px, #4a4338 4px 8px); border-color: var(--booked); color: #8f8574; cursor: not-allowed; }
+    .seat.TICKET { background: var(--green); border-color: var(--green); color: var(--card); cursor: default; }
+    .seat.flash  { animation: flash .9s ease-out; }
+    @keyframes flash { 0% { box-shadow: 0 0 0 0 rgba(194, 58, 30, .8); } 100% { box-shadow: 0 0 0 12px rgba(194, 58, 30, 0); } }
+    .seat.target { outline: 2px dashed var(--red); outline-offset: 3px; }
+
+    .key { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; margin-top: 34px;
+           font: 12px var(--sans); letter-spacing: .2px; color: var(--ink-2); }
+    .key span::before { content: ""; display: inline-block; width: 16px; height: 13px; margin-right: 7px; vertical-align: -2px;
+                        border: 2px solid var(--ink); border-radius: 2px 2px 6px 6px; background: var(--c); }
+
+    /* ---------------- Side: ticket stubs ---------------- */
+    .side { display: flex; flex-direction: column; gap: 26px; }
+    .stub {
+      position: relative; background: var(--card); border: 2px solid var(--ink); padding: 20px 20px 18px;
+      box-shadow: 6px 6px 0 var(--ink);
+    }
+    .stub::before, .stub::after {   /* perforation notches */
+      content: ""; position: absolute; top: 54px; width: 16px; height: 16px; border-radius: 50%;
+      background: var(--paper); border: 2px solid var(--ink);
+    }
+    .stub::before { left: -10px; clip-path: inset(0 0 0 50%); }
+    .stub::after  { right: -10px; clip-path: inset(0 50% 0 0); }
+    .stub h3 { margin: 0; font: 400 22px var(--serif); display: flex; justify-content: space-between; align-items: baseline; }
+    .stub h3 small { font: 11px var(--sans); color: var(--ink-2); letter-spacing: .2px; }
+    .perf { margin: 14px -20px 14px; border-top: 2px dashed var(--ink); }
+    .hint { font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+
+    .hold { padding: 12px 0 14px; border-bottom: 1px dashed var(--rule); }
+    .hold:last-child { border-bottom: none; }
+    .hold-top { display: flex; justify-content: space-between; align-items: baseline; }
+    .hold-seat { font: 500 26px var(--mono); }
+    .hold-seat small { font: 12px var(--mono); color: var(--ink-2); margin-left: 8px; }
+    .timer { font: 500 18px var(--mono); color: var(--ink); }
+    .timer.low { color: var(--red); }
+    .fuse { height: 4px; margin: 10px 0 12px; background: var(--paper-2); }
+    .fuse > div { height: 100%; background: var(--ink); transition: width 1s linear; }
+    .row-btns { display: flex; gap: 10px; }
+    .btn {
+      flex: 1; padding: 11px 8px; border: 2px solid var(--ink); background: var(--card); color: var(--ink);
+      font: 500 12px var(--sans); letter-spacing: .2px; cursor: pointer;
+    }
+    .btn.primary { background: var(--red); border-color: var(--red); color: var(--card); }
+    .btn:hover { filter: brightness(.95); }
+    .btn:disabled { opacity: .5; cursor: wait; }
+    .note { margin-top: 10px; font-size: 13px; line-height: 1.45; padding-left: 10px; border-left: 3px solid var(--ink-2); color: var(--ink-2); }
+    .note.ok  { border-color: var(--green); color: var(--green); }
+    .note.err { border-color: var(--red); color: var(--red); }
+    .ticket { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding: 10px 12px;
+              border: 1.5px solid var(--green); color: var(--green); font: 500 15px var(--mono); }
+    .ticket span { font: 12px var(--sans); }
+    .label { margin: 16px 0 7px; font: 12px var(--sans); color: var(--ink-2); }
+
+    .choice { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1.5px solid var(--ink); }
+    .choice button { padding: 9px 4px; border: none; background: transparent; color: var(--ink); font: 400 13px var(--sans); cursor: pointer; }
+    .choice button + button { border-left: 1.5px solid var(--ink); }
+    .choice button.on { background: var(--ink); color: var(--paper); font-weight: 500; }
+    .toggle { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; cursor: pointer; font-size: 14px; }
+    .toggle input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--red); }
+    .toggle small { display: block; color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+    .ledger { max-height: 180px; overflow: auto; font: 12px var(--mono); }
+    .ledger div { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dotted var(--rule); }
+    .ledger .REFUND { color: #8a5d0b; }
+
+    /* ---------------- Backstage drawer ---------------- */
+    .scrim { position: fixed; inset: 0; background: rgba(21, 18, 14, .25); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9; }
+    .scrim.open { opacity: 1; pointer-events: auto; }
+    .booth {
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 96vw); z-index: 10;
+      background: var(--booth); color: var(--booth-text); font-family: var(--sans);
+      transform: translateX(102%); transition: transform .28s cubic-bezier(.2, .8, .2, 1);
+      display: flex; flex-direction: column; box-shadow: -10px 0 0 rgba(194, 58, 30, .9);
+    }
+    .booth.open { transform: none; }
+    .booth-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--booth-line); }
+    .booth-head h2 { margin: 0; font: 400 26px var(--serif); color: #fff8ea; }
+    .booth-head h2 small { display: block; font: 11px var(--sans); letter-spacing: .2px; color: #a3967f; margin-top: 4px; }
+    .x { background: none; border: 1px solid var(--booth-line); color: var(--booth-text); width: 36px; height: 36px; font: 18px var(--mono); cursor: pointer; }
+    .booth-body { overflow: auto; padding: 18px 22px 30px; display: flex; flex-direction: column; gap: 24px; }
+    .sec h4 { margin: 0 0 10px; font: 500 13px var(--sans); color: #d4a94a; }
+    .sec p { margin: 0 0 10px; color: #a3967f; font-size: 13px; line-height: 1.5; }
+
+    .stats { display: grid; grid-template-columns: repeat(6, 1fr); border: 1px solid var(--booth-line); }
+    .stats div { padding: 10px 6px; text-align: center; font-size: 12px; color: #a3967f; }
+    .stats div + div { border-left: 1px solid var(--booth-line); }
+    .stats b { display: block; font: 500 20px var(--mono); color: #fff8ea; }
+    .stats div { color: #e6dccb; font-size: 12.5px; }
+    .stats small { display: block; margin-top: 3px; font-size: 10.5px; line-height: 1.3; color: #8c806c; }
+
+    .flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; align-items: center; }
+    .node { position: relative; margin: 0 6px; padding: 10px 4px; text-align: center; border: 1px solid var(--booth-line); background: var(--booth-2);
+            font-size: 12.5px; transition: background .3s, border-color .3s, color .3s; }
+    .node small { display: block; font-size: 11px; margin-top: 4px; color: #8c806c; }
+    .node.hot small { color: #f3c9b8; }
+    .info { display: inline-grid; place-items: center; width: 13px; height: 13px; margin-left: 3px; vertical-align: 1px;
+            border: 1px solid currentColor; border-radius: 50%; font: italic 600 9px Georgia, serif; opacity: .6; cursor: help; }
+    .info:hover { opacity: 1; }
+    .tipbox { position: fixed; z-index: 30; max-width: 240px; padding: 8px 10px; background: #fff8ea; color: #1d1a15;
+              font: 12.5px/1.45 var(--sans); box-shadow: 0 4px 14px rgba(0,0,0,.35); pointer-events: none; }
+    .path-now { margin-top: 14px; padding: 10px 12px; background: var(--booth-2); font-size: 13.5px; line-height: 1.45; color: #fff8ea; }
+    .path-now span:first-child { color: #d4a94a; }
+    .node.hot { background: #3a1d14; border-color: var(--red); color: #fff; }
+    .flow .node:not(:last-child)::after { content: "→"; position: absolute; right: -12px; top: 50%; transform: translateY(-50%); color: #6e6252; }
+    .flow2 { display: grid; grid-template-columns: repeat(6, 1fr); margin-top: 10px; }
+    .flow2 .node.cache { grid-column: 4; }
+    .flow2 .node.bank { grid-column: 6; }
+    .flow2 .node::before { content: "↕"; position: absolute; top: -15px; left: 50%; transform: translateX(-50%); color: #6e6252; font-size: 11px; }
+
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .controls label { display: block; font-size: 12px; letter-spacing: .2px; color: #a3967f; margin-bottom: 6px; }
+    .controls input[type=text] { width: 100%; padding: 8px; background: var(--booth-2); border: 1px solid var(--booth-line); color: #fff8ea; font: 500 14px var(--mono); text-transform: uppercase; }
+    .controls input[type=range] { width: 100%; accent-color: var(--red); }
+    .locks { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--booth-line); margin-top: 12px; }
+    .locks button { padding: 10px 4px; background: transparent; border: none; color: #a3967f; font: 400 13px var(--sans); cursor: pointer; }
+    .locks button + button { border-left: 1px solid var(--booth-line); }
+    .locks button.on { background: #fff8ea; color: var(--booth); font-weight: 500; }
+    .go { margin-top: 12px; width: 100%; padding: 13px; border: none; background: var(--red); color: #fff8ea; font: 500 14px var(--sans); cursor: pointer; }
+    .go:disabled { opacity: .5; cursor: wait; }
+
+    .result { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--booth-line); border: 1px solid var(--booth-line); margin-top: 14px; }
+    .result div { background: var(--booth-2); padding: 10px 8px; font-size: 12px; color: #a3967f; }
+    .result b { display: block; font: 500 22px var(--mono); color: #fff8ea; margin-top: 2px; }
+    .result .wide { grid-column: span 2; }
+    .result .bad b { color: #ff7a5c; }
+    .result .good b { color: #8fd19e; }
+    .verdict { margin-top: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; border-left: 3px solid #8fd19e; background: var(--booth-2); }
+    .verdict.bad { border-color: var(--red); }
+    .chart-box { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; margin-top: 14px; }
+    .y-title { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11px; color: #a3967f; text-align: center; }
+    .y-axis { display: flex; flex-direction: column; justify-content: space-between; height: 110px; font: 11px var(--mono); color: #8c806c; text-align: right; }
+    .chart { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 110px; border-left: 1px solid var(--booth-line); border-bottom: 1px solid var(--booth-line); padding-left: 2px; }
+    .chart > div:not(.chart-tip) { flex: 1; min-width: 3px; background: #d4a94a; cursor: crosshair; }
+    .chart > div:not(.chart-tip):hover { background: #fff8ea; }
+    .chart-tip { position: absolute; top: -30px; transform: translateX(-50%); white-space: nowrap; padding: 4px 8px;
+                 background: #fff8ea; color: var(--booth); font: 12px var(--mono); pointer-events: none; }
+    .chart-cap { display: flex; justify-content: space-between; font-size: 11px; color: #8c806c; margin: 5px 0 0 46px; }
+    table.runs { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
+    .runs th, .runs td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--booth-line); }
+    .runs th:first-child, .runs td:first-child { text-align: left; }
+    .runs th { color: #a3967f; font-weight: 400; letter-spacing: .2px; font-size: 11px; }
+    .runs td.bad { color: #ff7a5c; font-weight: 500; }
+
+    .burst { display: flex; gap: 12px; align-items: center; }
+    .burst button { padding: 10px 14px; background: transparent; border: 1px solid #d4a94a; color: #d4a94a; font: 400 13px var(--sans); cursor: pointer; }
+    .burst span { font-size: 13px; color: var(--booth-text); }
+
+    .feed { display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow: auto; }
+    .feed div { display: grid; grid-template-columns: 58px 72px 1fr; gap: 8px; padding: 6px 8px; background: var(--booth-2); font: 400 13px var(--sans); line-height: 1.4; }
+    .feed .t { font: 12px var(--mono); color: #6e6252; }
+    .tag { font: 500 10px var(--sans); letter-spacing: .3px; text-align: center; padding: 2px 0; border: 1px solid currentColor; height: fit-content; }
+    .tag.HOLD, .tag.BOOK { color: #8fd19e; }  .tag.CACHE { color: #7fb7e0; }  .tag.LIMIT { color: #a3967f; }
+    .tag.PAY, .tag.REPLAY { color: #d4a94a; } .tag.BANK { color: #e6c27a; }   .tag.REFUND, .tag.EXPIRY, .tag.CANCEL { color: #c9b28a; }
+    .tag.DB { color: #8fb0ff; }  .tag.REDIS, .tag.HIT { color: #e58fd6; }
+    .tag.RUSH, .tag.RESET { color: #fff8ea; } .tag.err { color: #ff7a5c; }
+    .feed .new { animation: slidein .5s ease-out; }
+    @keyframes slidein { from { background: #3a1d14; } }
+    .reset { margin-top: 12px; padding: 0; background: none; border: none; color: var(--ink-2); font: 13px var(--sans);
+             text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .reset:hover { color: var(--red); }
+
+    .toast { position: fixed; left: 40px; bottom: 28px; z-index: 20; max-width: 440px; padding: 12px 16px;
+             background: var(--ink); color: var(--paper); font: 13px var(--mono); box-shadow: 4px 4px 0 var(--red);
+             transform: translateY(16px); opacity: 0; pointer-events: none; transition: all .2s; }
+    .toast.show { transform: none; opacity: 1; }
+  </style>
+</head>
+<body>
+
+<header class="masthead">
+  <div>
+    <div class="kicker">Screen 1 &nbsp;/&nbsp; 9:30 PM</div>
+    <div class="title">Seat<em>Rush</em></div>
+  </div>
+  <div class="tools">
+    <label class="who">Your name<input id="user" maxlength="30" autocomplete="off"></label>
+    <button class="stamp-btn" id="openBooth">See how it works</button>
+  </div>
+</header>
+
+<div class="page">
+  <!-- ============ THEATER ============ -->
+  <section>
+    <div class="bill">
+      <div>
+        <h2>The Midnight Premiere</h2>
+        <div class="meta">₹200 per seat &nbsp;&nbsp; Pay within 5 min of picking a seat</div>
+        <div class="live" id="live"><i></i>connecting…</div>
+      </div>
+      <div class="tally">
+        <div><b id="cFree">-</b>free</div>
+        <div><b id="cHeld">-</b>on hold</div>
+        <div><b id="cBooked">-</b>sold</div>
+      </div>
+    </div>
+
+    <div class="screen-wrap"><div class="screen"></div><div class="screen-label">SCREEN</div></div>
+    <div class="hall" id="hall"></div>
+
+    <div class="key">
+      <span style="--c: var(--card)">Free</span>
+      <span style="--c: var(--red)">Picked by you</span>
+      <span style="--c: var(--mustard)">Picked by someone else</span>
+      <span style="--c: var(--booked)">Sold</span>
+      <span style="--c: var(--green)">Your ticket</span>
+    </div>
+    <button class="reset" id="reset">Reset demo (free all seats)</button>
+  </section>
+
+  <!-- ============ SIDE ============ -->
+  <aside class="side">
+    <section class="stub">
+      <h3>Your seats <small id="total"></small></h3>
+      <div class="perf"></div>
+      <div id="mine"></div>
+    </section>
+
+    <section class="stub">
+      <h3>Payment <small>bank settings</small></h3>
+      <div class="perf"></div>
+      <div class="label">Should payments go through?</div>
+      <div class="choice" id="segFail">
+        <button data-v="0">Always</button>
+        <button data-v="0.3">70% of the time</button>
+        <button data-v="1">Never</button>
+      </div>
+      <div class="label">How long the bank takes</div>
+      <div class="choice" id="segDelay">
+        <button data-v="0">Instant</button>
+        <button data-v="800">0.8s</button>
+        <button data-v="3000">3s</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="wifi">
+        <span>Lose the first reply (like bad Wi-Fi)<small>The page retries with the same key, so you are charged only once</small></span>
+      </label>
+      <div class="label">Bank statement <span id="ledgerSum"></span></div>
+      <div class="ledger" id="ledger"></div>
+    </section>
+  </aside>
+</div>
+
+<!-- ============ PROJECTION ROOM (drawer) ============ -->
+<div class="scrim" id="scrim"></div>
+<aside class="booth" id="booth" aria-label="How it works">
+  <div class="booth-head">
+    <h2>How it works<small>what the server is doing, live</small></h2>
+    <button class="x" id="closeBooth" aria-label="Close">×</button>
+  </div>
+  <div class="booth-body">
+
+    <div class="sec">
+      <h4>Counts since you opened this page</h4>
+      <div class="stats">
+        <div><b id="sHold">0</b>Seats held <i class="info" data-tip="Times someone picked a seat. The seat is kept for them for 5 minutes so they can pay.">i</i></div>
+        <div><b id="sBook">0</b>Seats sold <i class="info" data-tip="Seats that were paid for and booked. A booked seat can never be sold again.">i</i></div>
+        <div><b id="s409">0</b>Too late <i class="info" data-tip="Requests refused because someone else got the seat first. The server answers HTTP 409 Conflict.">i</i></div>
+        <div><b id="s429">0</b>Blocked <i class="info" data-tip="Requests stopped by the rate limiter because one person sent too many too fast. The server answers HTTP 429.">i</i></div>
+        <div><b id="sCharge">0</b>Payments <i class="info" data-tip="Times the bank actually took money. Retries with the same key never add a second charge.">i</i></div>
+        <div><b id="sMiss">0</b>DB reads <i class="info" data-tip="Times the seat map was not in the Redis cache, so it had to be read from PostgreSQL. Lower is better.">i</i></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h4>Where your request goes</h4>
+      <div class="flow">
+        <div class="node" data-node="browser">Browser<small>you click</small></div>
+        <div class="node" data-node="limiter">Rate limiter<small>too many? 429</small></div>
+        <div class="node" data-node="controller">Controller<small>reads the URL</small></div>
+        <div class="node" data-node="service">Service<small>decides</small></div>
+        <div class="node" data-node="lock">Lock<small id="lockKind">one at a time</small></div>
+        <div class="node" data-node="db">PostgreSQL<small>saves the seat</small></div>
+      </div>
+      <div class="flow2">
+        <div class="node cache" data-node="cache">Redis<small>cache + lock</small></div>
+        <div class="node bank" data-node="bank">Bank<small>takes money</small></div>
+      </div>
+      <div class="path-now"><span>Just now:</span> <span id="pathNow">Nothing yet. Hold a seat and watch the boxes light up.</span></div>
+    </div>
+
+    <div class="sec">
+      <h4>Rush test (many users, one seat)</h4>
+      <p>Many users try to pick the same seat at the same moment. Choose a lock and see if the seat is sold more than once.</p>
+      <div class="controls">
+        <div><label for="rushSeat">Seat to fight over</label><input type="text" id="rushSeat" maxlength="3"></div>
+        <div><label for="rushUsers">Number of users: <span id="rushUsersVal">300</span></label><input type="range" id="rushUsers" min="50" max="1000" step="50" value="300"></div>
+      </div>
+      <div class="locks" id="locks">
+        <button data-lock="none">No lock</button>
+        <button data-lock="pessimistic">Pessimistic</button>
+        <button data-lock="optimistic" class="on">Optimistic</button>
+        <button data-lock="redis">Redis</button>
+      </div>
+      <button class="go" id="go">Start rush</button>
+      <div id="rushOut"></div>
+      <table class="runs" id="runs" hidden>
+        <thead><tr><th>Lock</th><th>Users</th><th>Got the seat</th><th>Double bookings</th><th>Time taken</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="sec">
+      <h4>Spam test (rate limiter)</h4>
+      <p>Sends 25 requests at once. Each person gets 10, plus 2 more every second. The rest are blocked.</p>
+      <div class="burst"><button id="burst">Send 25 requests</button><span id="burstOut"></span></div>
+    </div>
+
+    <div class="sec">
+      <h4>Server log (newest on top)</h4>
+      <div class="feed" id="feed"></div>
+    </div>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+<div class="tipbox" id="tipbox" hidden></div>
+
+<script>
+  const ROWS = "ABCDEFGHIJ".split("");
+  const PER_ROW = 12;
+  const HOLD_MS = 5 * 60 * 1000;
+  const $ = (id) => document.getElementById(id);
+
+  let seats = [];
+  let bank = { failureRate: 0, delayMs: 0, ledger: [] };
+  const paying = {};      // seat -> true while its payment runs
+  const attemptKey = {};  // seat -> idempotency key of the CURRENT payment attempt
+  const notes = {};       // seat -> { cls, text }
+  let lastHallSig = "", lastMineSig = "";
+  let rushLock = "optimistic";
+  const changedSeats = new Set();   // seats to flash on next draw
+  let previousStatus = {};
+
+  // ---------------- helpers ----------------
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;   // never innerHTML with data: names can't inject HTML
+    return e;
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const shortKey = (k) => (k || "").slice(0, 8) + "…";
+  function me() { return $("user").value.trim() || "guest"; }
+
+  function toast(text) {
+    const t = $("toast");
+    t.textContent = text;
+    t.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.classList.remove("show"), 3200);
+  }
+
+  async function api(method, path, headers = {}) {
+    const started = performance.now();
+    const res = await fetch(path, { method, headers });
+    const text = await res.text();
+    let body = null;
+    try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+    return { status: res.status, ok: res.ok, body, ms: Math.round(performance.now() - started), retryAfter: res.headers.get("Retry-After") };
+  }
+  function reason(r) {
+    if (r.status === 429) return "Too many requests. Try again in " + (r.retryAfter || "a few") + " s.";
+    if (r.body && r.body.detail) return r.body.detail;
+    return "Server answered " + r.status;
+  }
+
+  // ---------------- who am I ----------------
+  $("user").value = localStorage.getItem("seatrush-user") || "riya";
+  $("user").addEventListener("change", () => {
+    localStorage.setItem("seatrush-user", me());
+    for (const k in notes) delete notes[k];
+    lastHallSig = ""; lastMineSig = "";
+    render();
+  });
+
+  // ---------------- polling ----------------
+  async function refreshSeats() {
+    try {
+      const r = await api("GET", "/seats");
+      if (r.ok) {
+        for (const s of r.body) {
+          if (previousStatus[s.number] && previousStatus[s.number] !== s.status) changedSeats.add(s.number);
+          previousStatus[s.number] = s.status;
+        }
+        seats = r.body;
+        $("live").className = "live";
+        $("live").lastChild.textContent = "Live. Last update " + new Date().toLocaleTimeString();
+        render();
+      } else {
+        $("live").className = "live down";
+        $("live").lastChild.textContent = reason(r);
+      }
+    } catch (e) {
+      $("live").className = "live down";
+      $("live").lastChild.textContent = "Can't reach the server";
+    }
+  }
+  async function refreshBank() {
+    try {
+      const r = await api("GET", "/bank");
+      if (r.ok) { bank = r.body; renderBank(); }
+    } catch (e) { /* the live line already shows the server is down */ }
+  }
+
+  // ---------------- drawing ----------------
+  function seatClass(s) {
+    if (s.status === "BOOKED") return s.bookedBy === me() ? "TICKET" : "BOOKED";
+    if (s.status === "HELD") return s.heldBy === me() ? "MINE" : "HELD";
+    return "AVAILABLE";
+  }
+  function render() {
+    drawHall();
+    drawMine();
+    $("cFree").textContent = seats.filter((s) => s.status === "AVAILABLE").length;
+    $("cHeld").textContent = seats.filter((s) => s.status === "HELD").length;
+    $("cBooked").textContent = seats.filter((s) => s.status === "BOOKED").length;
+  }
+
+  function drawHall() {
+    const byNumber = {};
+    for (const s of seats) byNumber[s.number] = s;
+    const target = $("rushSeat").value.trim().toUpperCase();
+    const sig = me() + "|" + target + "|" + seats.map((s) => s.number + seatClass(s)).sort().join(",");
+    if (sig === lastHallSig && changedSeats.size === 0) return;   // redraw only when something changed
+    lastHallSig = sig;
+
+    const hall = $("hall");
+    hall.innerHTML = "";
+    for (const row of ROWS) {
+      const r = el("div", "row");
+      r.append(el("div", "row-label", row));
+      for (let n = 1; n <= PER_ROW; n++) {
+        if (n === 7) r.append(el("div"));                // centre aisle
+        const number = row + n;
+        const s = byNumber[number];
+        const b = el("button", "seat " + (s ? seatClass(s) : "BOOKED"), String(n));
+        if (changedSeats.has(number)) b.classList.add("flash");
+        if (number === target && $("booth").classList.contains("open")) b.classList.add("target");
+        b.title = s ? describe(s) : number;
+        b.onclick = () => onSeatClick(number);
+        r.append(b);
+      }
+      r.append(el("div", "row-label", row));
+      hall.append(r);
+    }
+    changedSeats.clear();
+  }
+  function describe(s) {
+    if (s.status === "HELD") return s.number + " · held by " + s.heldBy;
+    if (s.status === "BOOKED") return s.number + " · sold to " + s.bookedBy;
+    return s.number + " · open · ₹200";
+  }
+
+  function drawMine() {
+    const holds = seats.filter((s) => s.status === "HELD" && s.heldBy === me()).sort((a, b) => a.number.localeCompare(b.number, "en", { numeric: true }));
+    const tickets = seats.filter((s) => s.status === "BOOKED" && s.bookedBy === me()).sort((a, b) => a.number.localeCompare(b.number, "en", { numeric: true }));
+    const sig = JSON.stringify([me(), holds.map((s) => s.number + s.holdExpiresAt), tickets.map((s) => s.number), paying, notes]);
+    if (sig === lastMineSig) return;
+    lastMineSig = sig;
+
+    const box = $("mine");
+    box.innerHTML = "";
+    $("total").textContent = holds.length ? "₹" + holds.length * 200 : "";
+
+    if (!holds.length && !tickets.length) {
+      box.append(el("div", "hint", "Click a free seat on the map to pick it."));
+    }
+    for (const s of holds) {
+      const card = el("div", "hold");
+      const top = el("div", "hold-top");
+      const name = el("div", "hold-seat", s.number);
+      name.append(el("small", "", "₹200"));
+      const timer = el("div", "timer", "-:--");
+      timer.dataset.expires = s.holdExpiresAt;
+      top.append(name, timer);
+      const fuse = el("div", "fuse");
+      const burn = el("div");
+      burn.dataset.expires = s.holdExpiresAt;
+      fuse.append(burn);
+      const btns = el("div", "row-btns");
+      const pay = el("button", "btn primary", paying[s.number] ? "Paying…" : "Pay ₹200");
+      pay.disabled = !!paying[s.number];
+      pay.onclick = () => payFor(s.number);
+      const cancel = el("button", "btn", "Give it back");
+      cancel.disabled = !!paying[s.number];
+      cancel.onclick = () => release(s.number);
+      btns.append(pay, cancel);
+      card.append(top, fuse, btns);
+      if (notes[s.number]) card.append(el("div", "note " + notes[s.number].cls, notes[s.number].text));
+      box.append(card);
+    }
+    if (tickets.length) {
+      box.append(el("div", "label", "Your tickets (paid)"));
+      for (const s of tickets) {
+        const t = el("div", "ticket", s.number);
+        t.append(el("span", "", "Paid"));
+        box.append(t);
+        if (notes[s.number]) box.append(el("div", "note " + notes[s.number].cls, notes[s.number].text));
+      }
+    }
+    tick();
+  }
+
+  function tick() {
+    const now = Date.now();
+    document.querySelectorAll("[data-expires]").forEach((node) => {
+      const left = new Date(node.dataset.expires).getTime() - now;
+      if (node.classList.contains("timer")) {
+        if (left <= 0) { node.textContent = "time up"; node.classList.add("low"); return; }
+        node.textContent = Math.floor(left / 60000) + ":" + String(Math.floor((left % 60000) / 1000)).padStart(2, "0");
+        node.classList.toggle("low", left < 60000);
+      } else {
+        node.style.width = Math.max(0, Math.min(100, (left / HOLD_MS) * 100)) + "%";
+      }
+    });
+  }
+
+  function renderBank() {
+    document.querySelectorAll("#segFail button").forEach((b) => b.classList.toggle("on", Number(b.dataset.v) === bank.failureRate));
+    document.querySelectorAll("#segDelay button").forEach((b) => b.classList.toggle("on", Number(b.dataset.v) === bank.delayMs));
+    const charges = bank.ledger.filter((e) => e.type === "CHARGE").length;
+    const refunds = bank.ledger.filter((e) => e.type === "REFUND").length;
+    $("ledgerSum").textContent = "(" + charges + " charged, " + refunds + " refunded)";
+    const box = $("ledger");
+    box.innerHTML = "";
+    if (!bank.ledger.length) box.append(el("div", "hint", "No payments yet."));
+    for (const e of bank.ledger.slice().reverse().slice(0, 40)) {
+      const row = el("div", e.type);
+      row.append(el("span", "", (e.type === "CHARGE" ? "− ₹" : "+ ₹") + e.amountRupees + "  " + e.user),
+                 el("span", "", e.type.toLowerCase() + " · " + shortKey(e.idempotencyKey)));
+      box.append(row);
+    }
+  }
+
+  // ---------------- seat actions ----------------
+  function onSeatClick(number) {
+    const s = seats.find((x) => x.number === number);
+    if (!s) return;
+    const c = seatClass(s);
+    if (c === "AVAILABLE") return hold(number);
+    if (c === "MINE") return toast("You already picked " + number + ". Pay for it on the right.");
+    if (c === "HELD") return toast(number + " is picked by " + s.heldBy + ". Try another seat.");
+    if (c === "TICKET") return toast("You already have a ticket for " + number);
+    toast(number + " is already sold");
+  }
+
+  async function hold(number) {
+    try {
+      const r = await api("POST", "/seats/" + number + "/hold?user=" + encodeURIComponent(me()));
+      toast(r.ok ? number + " is yours for 5 min. Pay to keep it." : reason(r));
+    } catch (e) { toast("Can't reach the server"); }
+    refreshSeats();
+  }
+
+  async function release(number) {
+    try {
+      const r = await api("POST", "/seats/" + number + "/cancel?user=" + encodeURIComponent(me()));
+      if (r.ok) { delete notes[number]; delete attemptKey[number]; toast(number + " is free again"); }
+      else toast(reason(r));
+    } catch (e) { toast("Can't reach the server"); }
+    refreshSeats();
+  }
+
+  async function payFor(number) {
+    if (paying[number]) return;
+    paying[number] = true;
+    if (!attemptKey[number]) attemptKey[number] = crypto.randomUUID();   // ONE key per attempt
+    const key = attemptKey[number];
+    const path = "/seats/" + number + "/pay?user=" + encodeURIComponent(me());
+    notes[number] = { cls: "", text: "Waiting for the bank... (key " + shortKey(key) + ")" };
+    drawMine();
+    try {
+      let r = await api("POST", path, { "Idempotency-Key": key });
+      if ($("wifi").checked) {
+        notes[number] = { cls: "", text: "Reply lost. Retrying with the same key " + shortKey(key) };
+        drawMine();
+        await sleep(1200);
+        r = await api("POST", path, { "Idempotency-Key": key });
+      }
+      await refreshBank();
+      const charged = bank.ledger.filter((e) => e.type === "CHARGE" && e.idempotencyKey === key).length;
+      if (r.ok) {
+        notes[number] = { cls: "ok", text: "Paid ₹" + r.body.amountRupees + (r.body.replayed ? " (saved answer reused)" : "") +
+                                            ". Bank charged you " + charged + (charged === 1 ? " time" : " times") };
+        delete attemptKey[number];
+        toast("Paid. " + number + " is your ticket now.");
+      } else if (r.status === 409 && reason(r).includes("in progress")) {
+        notes[number] = { cls: "", text: reason(r) };     // same attempt still running: keep the key
+      } else {
+        notes[number] = { cls: "err", text: reason(r) };
+        delete attemptKey[number];
+      }
+    } catch (e) {
+      notes[number] = { cls: "err", text: "No reply from the server. Press Pay again. Same key, so no double charge." };
+    } finally {
+      paying[number] = false;
+      await refreshSeats();
+      drawMine();
+    }
+  }
+
+  async function setBank(param, value) {
+    try {
+      const r = await api("POST", "/bank/settings?" + param + "=" + value);
+      if (r.ok) { bank = r.body; renderBank(); } else toast(reason(r));
+    } catch (e) { toast("Can't reach the server"); }
+  }
+  document.querySelectorAll("#segFail button").forEach((b) => (b.onclick = () => setBank("failureRate", b.dataset.v)));
+  document.querySelectorAll("#segDelay button").forEach((b) => (b.onclick = () => setBank("delayMs", b.dataset.v)));
+
+  // ---------------- projection room ----------------
+  function openBooth(open) {
+    $("booth").classList.toggle("open", open);
+    $("scrim").classList.toggle("open", open);
+    if (open && !$("rushSeat").value) suggestRushSeat();
+    lastHallSig = "";
+    drawHall();
+  }
+  $("openBooth").onclick = () => openBooth(true);
+  $("closeBooth").onclick = () => openBooth(false);
+  $("scrim").onclick = () => openBooth(false);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") openBooth(false); });
+
+  function suggestRushSeat() {
+    const free = seats.filter((s) => s.status === "AVAILABLE").map((s) => s.number);
+    const preferred = ["F6", "F7", "E6", "E7", "G6", "G7", "F5", "F8"].find((n) => free.includes(n));
+    $("rushSeat").value = preferred || free[0] || "";
+  }
+  $("rushSeat").addEventListener("input", () => { lastHallSig = ""; drawHall(); });
+  $("rushUsers").addEventListener("input", () => ($("rushUsersVal").textContent = $("rushUsers").value));
+  document.querySelectorAll("#locks button").forEach((b) => (b.onclick = () => {
+    rushLock = b.dataset.lock;
+    document.querySelectorAll("#locks button").forEach((x) => x.classList.toggle("on", x === b));
+  }));
+
+  const LOCK_NAMES = { NONE: "No lock", PESSIMISTIC: "Pessimistic", OPTIMISTIC: "Optimistic", REDIS: "Redis" };
+
+  $("go").onclick = async () => {
+    const seat = $("rushSeat").value.trim().toUpperCase();
+    const users = $("rushUsers").value;
+    if (!seat) return toast("Type a seat, for example E5");
+    $("go").disabled = true;
+    $("go").textContent = "Rush running...";
+    try {
+      const r = await api("POST", "/rush?seat=" + encodeURIComponent(seat) + "&users=" + users + "&lock=" + rushLock);
+      if (r.ok) { showRush(r.body); suggestRushSeat(); } else toast(reason(r));
+    } catch (e) { toast("Can't reach the server"); }
+    $("go").disabled = false;
+    $("go").textContent = "Start rush";
+    refreshSeats();
+  };
+
+  function showRush(x) {
+    const out = $("rushOut");
+    out.innerHTML = "";
+    const grid = el("div", "result");
+    const tile = (label, value, cls, tip) => {
+      const d = el("div", cls || "", label + " ");
+      d.prepend(el("b", "", String(value)));
+      const i = el("i", "info", "i"); i.dataset.tip = tip; d.append(i);
+      return d;
+    };
+    grid.append(
+      tile("Users", x.users, "", "How many users tried to pick this seat at the same moment."),
+      tile("Got the seat", x.toldYouGotIt, x.toldYouGotIt === 1 ? "good" : "bad", "Users the server told: the seat is yours. Correct answer is exactly 1."),
+      tile("Double bookings", x.doubleBookings, x.doubleBookings > 0 ? "bad" : "good", "Extra users who were also told they got the same seat. Should be 0."),
+      tile("Time (ms)", x.durationMs, "", "How long the whole rush took, from first try to last answer, in milliseconds."),
+      ...lockTiles(x, tile),
+      tile("Other errors", x.otherErrors, "", "Anything else that went wrong. Should be 0.")
+    );
+    out.append(grid);
+
+    const v = el("div", "verdict" + (x.doubleBookings > 0 ? " bad" : ""));
+    v.textContent = x.doubleBookings > 0
+      ? "Wrong: " + x.toldYouGotIt + " users were told the seat is theirs (" + x.doubleBookings + " double bookings). The database kept " + x.finalHolder + "."
+      : "Correct: only " + x.finalHolder + " got the seat. Everyone else was turned away."
+    out.append(v);
+
+    // Bar chart: one bar per 100 ms slice, height = users who got their answer in that slice.
+    const max = Math.max(1, ...x.finishedPer100ms);
+    const box = el("div", "chart-box");
+    box.append(el("div", "y-title", "Users answered"));
+    const yAxis = el("div", "y-axis");
+    yAxis.append(el("span", "", String(max)), el("span", "", String(Math.round(max / 2))), el("span", "", "0"));
+    const chart = el("div", "chart");
+    const tip = el("div", "chart-tip");
+    x.finishedPer100ms.forEach((n, i) => {
+      const bar = el("div");
+      bar.style.height = Math.max(2, (n / max) * 100) + "%";
+      bar.onmouseenter = () => {
+        tip.textContent = (i * 100) + "-" + (i * 100 + 100) + " ms: " + n + " users";
+        tip.style.left = ((i + 0.5) / x.finishedPer100ms.length * 100) + "%";
+        tip.hidden = false;
+      };
+      chart.append(bar);
+    });
+    chart.onmouseleave = () => (tip.hidden = true);
+    tip.hidden = true;
+    chart.append(tip);
+    box.append(yAxis, chart);
+    out.append(box);
+    const cap = el("div", "chart-cap");
+    cap.append(el("span", "", "0 ms"), el("span", "", "Time since start (each bar = 100 ms)"), el("span", "", x.durationMs + " ms"));
+    out.append(cap);
+
+    const table = $("runs");
+    table.hidden = false;
+    const tr = el("tr");
+    tr.append(el("td", "", LOCK_NAMES[x.lock]), el("td", "", String(x.users)), el("td", "", String(x.toldYouGotIt)),
+              el("td", x.doubleBookings > 0 ? "bad" : "", String(x.doubleBookings)), el("td", "", x.durationMs + " ms"));
+    table.tBodies[0].prepend(tr);
+  }
+
+  // Hover an (i) to see what the number means. One floating box, placed next to the icon.
+  document.addEventListener("mouseover", (e) => {
+    const t = e.target.closest("[data-tip]");
+    const box = $("tipbox");
+    if (!t) { box.hidden = true; return; }
+    box.textContent = t.dataset.tip;
+    box.hidden = false;
+    const r = t.getBoundingClientRect();
+    const left = Math.min(window.innerWidth - box.offsetWidth - 8, Math.max(8, r.left + r.width / 2 - box.offsetWidth / 2));
+    const top = r.bottom + 8 + box.offsetHeight > window.innerHeight ? r.top - box.offsetHeight - 8 : r.bottom + 8;
+    box.style.left = left + "px";
+    box.style.top = top + "px";
+  });
+
+  $("reset").onclick = async () => {
+    if (!confirm("Open all 120 seats and clear bookings and payments?")) return;
+    try {
+      const r = await api("POST", "/seats/reset");
+      if (r.ok) {
+        for (const k in notes) delete notes[k];
+        for (const k in attemptKey) delete attemptKey[k];
+        toast("Demo reset. All seats are free.");
+        refreshSeats(); refreshBank();
+      } else toast(reason(r));
+    } catch (e) { toast("Can't reach the server"); }
+  };
+
+  // The "turned away" tiles depend on the lock: each lock stops the losers in its own way.
+  function lockTiles(x, tile) {
+    if (x.lock === "PESSIMISTIC") return [
+      tile("Waited, then saw it taken", x.notAvailable, "wide", "Pessimistic lock: these users waited in line for the row lock. When their turn came, the seat was already held. The waiting is why this lock is the slowest.")
+    ];
+    if (x.lock === "OPTIMISTIC") return [
+      tile("Saw it was taken", x.notAvailable, "", "Users who read the seat after someone already held it, so they were turned away at once."),
+      tile("Lost at save (version)", x.versionConflicts, "", "Optimistic lock: these users saw the seat free too, but when they saved, the version had changed, so their save was refused.")
+    ];
+    if (x.lock === "REDIS") return [
+      tile("Saw it was taken", x.notAvailable, "", "Users who got the Redis lock after the winner, read the seat, and saw it was already held."),
+      tile("Lock was busy", x.lockBusy, "", "Redis lock: these users tried to take the lock key while someone else had it, so they were turned away without touching the database.")
+    ];
+    return [
+      tile("Saw it was taken", x.notAvailable, "wide", "No lock: only users who read the seat after someone wrote it were turned away. Users who read it at the same moment all 'won', which causes double bookings.")
+    ];
+  }
+
+  $("burst").onclick = async () => {
+    $("burstOut").textContent = "...";
+    const results = await Promise.all(Array.from({ length: 25 }, () => fetch("/seats").then((r) => r.status).catch(() => 0)));
+    const ok = results.filter((s) => s === 200).length;
+    const limited = results.filter((s) => s === 429).length;
+    $("burstOut").textContent = ok + " allowed, " + limited + " blocked (429)";
+  };
+
+  // ---------------- live feed (Server-Sent Events) ----------------
+  const NODE_PATHS = {
+    LIMIT: ["browser", "limiter"],
+    "429": ["browser", "limiter"],
+    HOLD: ["browser", "limiter", "controller", "service", "lock", "db"],
+    CANCEL: ["browser", "limiter", "controller", "service", "db"],
+    PAY: ["controller", "service", "db"],
+    BANK: ["service", "bank"],
+    BOOK: ["service", "db"],
+    REFUND: ["service", "bank"],
+    REPLAY: ["controller", "service", "db"],
+    CACHE: ["service", "cache", "db"],
+    EXPIRY: ["service", "db", "cache"],
+    RUSH: ["service", "lock", "db"],
+    DB: ["db"],
+    REDIS: ["cache"]
+  };
+  // Words the server puts in HOLD/RUSH messages -> what the Lock box should say.
+  const LOCK_KINDS = [
+    ["optimistic lock", "optimistic: version check"],
+    ["pessimistic lock", "pessimistic: row locked in DB"],
+    ["Redis lock", "Redis lock: key in Redis"],
+    ["no lock", "no lock: unsafe!"]
+  ];
+
+  // Short plain names for the log tags.
+  const TAG_NAMES = {
+    LIMIT: "allowed", "429": "blocked", HOLD: "hold", BOOK: "sold", CANCEL: "released", EXPIRY: "timed out",
+    PAY: "paying", BANK: "bank", REFUND: "refund", REPLAY: "retry", CACHE: "cache miss", RUSH: "rush", RESET: "reset",
+    DB: "postgres", REDIS: "redis", HIT: "cache hit"
+  };
+  const stats = { hold: 0, book: 0, c409: 0, c429: 0, charge: 0, miss: 0 };
+
+  function resetFeed() {
+    $("feed").innerHTML = "";
+    for (const k in stats) stats[k] = 0;
+    renderStats();
+  }
+  function renderStats() {
+    $("sHold").textContent = stats.hold; $("sBook").textContent = stats.book;
+    $("s409").textContent = stats.c409;  $("s429").textContent = stats.c429;
+    $("sCharge").textContent = stats.charge; $("sMiss").textContent = stats.miss;
+  }
+  function onEvent(ev, fresh) {
+    const isError = /^\d{3}$/.test(ev.type) && ev.type !== "429";
+    let path = NODE_PATHS[ev.type] || (isError ? ["browser", "limiter", "controller", "service"] : []);
+
+    // Which lock did this hold or rush use? Show it in the Lock box.
+    // The Redis lock lives in Redis, so light the Redis box too (Service -> Redis -> Lock).
+    if (fresh && (ev.type === "HOLD" || ev.type === "RUSH")) {
+      const kind = LOCK_KINDS.find(([word]) => ev.text.includes(word));
+      if (kind) {
+        $("lockKind").textContent = kind[1];
+        if (kind[0] === "Redis lock") path = path.flatMap((n) => (n === "lock" ? ["cache", "lock"] : [n]));
+      }
+    }
+    // Light the boxes one after another, like the request walking through, and keep them lit ~2 s.
+    if (fresh && path.length) {
+      path.forEach((node, i) => setTimeout(() => {
+        const box = document.querySelector('[data-node="' + node + '"]');
+        box.classList.add("hot");
+        clearTimeout(box.timer);
+        box.timer = setTimeout(() => box.classList.remove("hot"), 2000);
+      }, i * 350));
+      if (!["DB", "REDIS", "HIT", "LIMIT"].includes(ev.type)) $("pathNow").textContent = ev.text;
+    }
+    if (ev.type === "HOLD") stats.hold++;
+    if (ev.type === "BOOK") stats.book++;
+    if (ev.type === "409") stats.c409++;
+    if (ev.type === "429") stats.c429++;
+    if (ev.type === "BANK" && ev.text.startsWith("Bank charged")) stats.charge++;
+    if (ev.type === "CACHE") stats.miss++;
+    renderStats();
+
+    // Same line again (the page asks for the seat map every 2 s)? Bump a counter instead of a new row.
+    const top = $("feed").firstChild;
+    if (top && top.dataset.key === ev.type + "|" + ev.text) {
+      top.dataset.n = Number(top.dataset.n || 1) + 1;
+      top.firstChild.textContent = new Date(ev.at).toLocaleTimeString([], { hour12: false });
+      top.lastChild.textContent = ev.text + "  ×" + top.dataset.n;
+      return;
+    }
+    const row = el("div", fresh ? "new" : "");
+    row.dataset.key = ev.type + "|" + ev.text;
+    row.append(el("span", "t", new Date(ev.at).toLocaleTimeString([], { hour12: false })),
+               el("span", "tag " + (isError || ev.type === "429" ? "err" : ev.type), TAG_NAMES[ev.type] || (isError ? "error" : ev.type)),
+               el("span", "", ev.text));
+    $("feed").prepend(row);
+    while ($("feed").children.length > 150) $("feed").lastChild.remove();
+
+    if (fresh && ["HOLD", "BOOK", "CANCEL", "EXPIRY", "RUSH"].includes(ev.type)) refreshSeats();
+    if (fresh && ["BANK", "REFUND"].includes(ev.type)) refreshBank();
+  }
+
+  function connectFeed() {
+    const source = new EventSource("/events");
+    let history = true;
+    source.onopen = () => { resetFeed(); history = true; setTimeout(() => (history = false), 400); };
+    source.addEventListener("ev", (m) => onEvent(JSON.parse(m.data), !history));
+    // EventSource reconnects by itself if the server restarts.
+  }
+
+  // ---------------- start ----------------
+  refreshSeats();
+  refreshBank();
+  connectFeed();
+  setInterval(refreshSeats, 2000);   // 1 token per 2 s: well inside the rate limit (2 per second)
+  setInterval(refreshBank, 4000);    // /bank is not rate limited
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>

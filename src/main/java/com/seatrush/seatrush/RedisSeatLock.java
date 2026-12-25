@@ -26,9 +26,11 @@ public class RedisSeatLock {
             Long.class);
 
     private final StringRedisTemplate redis;
+    private final LiveEvents events;
 
-    public RedisSeatLock(StringRedisTemplate redis) {
+    public RedisSeatLock(StringRedisTemplate redis, LiveEvents events) {
         this.redis = redis;
+        this.events = events;
     }
 
     // Take the lock, do the work, always give the lock back.
@@ -38,15 +40,18 @@ public class RedisSeatLock {
 
         // Rule 1: SET key token NX PX 5000 -> "write only if blank", in one action.
         Boolean gotIt = redis.opsForValue().setIfAbsent(key, token, LOCK_TIME);
-        if (!Boolean.TRUE.equals(gotIt)) {
+        if (Boolean.TRUE.equals(gotIt)) {
+            events.publish("REDIS", "Redis: SET " + key + " NX PX 5000 succeeded, lock taken");
+        } else {
             throw new SeatException(SeatException.Reason.NOT_AVAILABLE,
-                    "Seat " + seatNumber + " is busy, please try again");
+                    "Seat " + seatNumber + " is busy, try again");
         }
 
         try {
             return work.get();          // the real work (the database transaction)
         } finally {
             redis.execute(UNLOCK_SCRIPT, List.of(key), token); // erase my own name
+            events.publish("REDIS", "Redis: deleted " + key + ", lock released");
         }
     }
 }

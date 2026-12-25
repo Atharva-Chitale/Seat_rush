@@ -31,4 +31,27 @@ public interface SeatRepository extends JpaRepository<Seat, String> {
     int releaseHoldsExpiredBefore(@Param("now") Instant now,
                                   @Param("held") SeatStatus held,
                                   @Param("available") SeatStatus available);
+
+    // Demo reset: every seat back to AVAILABLE in one statement.
+    // Bumps the version so anyone still holding an old copy fails their optimistic check.
+    @Modifying(clearAutomatically = true)
+    @Query("""
+            UPDATE Seat s
+               SET s.status = :available, s.heldBy = null, s.holdExpiresAt = null,
+                   s.bookedBy = null, s.version = s.version + 1
+            """)
+    int resetAll(@Param("available") SeatStatus available);
+
+    // NO-LOCK demo only: a plain UPDATE that does NOT check or bump the version.
+    // Used by SeatService.holdWithoutLock to show the double-booking bug on purpose.
+    @Modifying
+    @Query("""
+            UPDATE Seat s
+               SET s.status = :held, s.heldBy = :user, s.holdExpiresAt = :expiresAt
+             WHERE s.number = :number
+            """)
+    int forceHold(@Param("number") String number,
+                  @Param("user") String user,
+                  @Param("expiresAt") Instant expiresAt,
+                  @Param("held") SeatStatus held);
 }
