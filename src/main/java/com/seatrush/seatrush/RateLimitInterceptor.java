@@ -25,7 +25,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             throws Exception {
 
         // Who is this? We label the jar by the caller's IP address.
-        String who = request.getRemoteAddr();
+        String who = clientIp(request);
 
         RateLimiter.Decision decision = rateLimiter.tryAcquire(who);
         if (decision.allowed()) {
@@ -48,5 +48,18 @@ public class RateLimitInterceptor implements HandlerInterceptor {
                 "{\"title\":\"Too Many Requests\",\"status\":429,"
               + "\"detail\":\"Too many requests. Retry in " + retryAfterSeconds + "s.\"}");
         return false;
+    }
+
+    // Online, a visitor reaches us through Cloudflare, then Render's proxy. getRemoteAddr() then
+    // gives a Cloudflare server's address (a different one per request), not the visitor's.
+    // Cloudflare puts the visitor's real IP in the CF-Connecting-IP header and overwrites any
+    // value the visitor tries to send, so we trust it there.
+    // On the laptop nothing sits in between: no header, so we use getRemoteAddr().
+    private static String clientIp(HttpServletRequest request) {
+        String cloudflareIp = request.getHeader("CF-Connecting-IP");
+        if (cloudflareIp != null && !cloudflareIp.isBlank()) {
+            return cloudflareIp.trim();
+        }
+        return request.getRemoteAddr();
     }
 }
